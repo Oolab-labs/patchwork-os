@@ -154,7 +154,7 @@
     "minimatch": "^11.0.8",
     "node-cron": "4.6.0",
     "undici": "^6.27.0",
-    "ws": "^8.18.0",
+    "ws": "^8.23.1",
     "yaml": "^2.8.3"
   },
   "devDependencies": {
