@@ -60,6 +60,7 @@ _Empty is a legitimate state. See "Retire your own entry before merging" above._
 
 ## Recently closed (informal log, prune periodically)
 
+- 2026-12-03 `fix/fresh-install-governed` (#1812) — `patchwork init` prints doctor's own governance verdict for the config it wrote: on a fresh install the data boundary is OFF (opt-in) and doctor will report NOT GOVERNED until a destination is registered; init used to print only "governed profile ON". What init writes is unchanged.
 - 2026-12-03 `fix/explain-file-write-rollback` (#1811) — `patchwork policy explain` judges a `file.write`/`file.append` against the rollback store its run path has: a bridge run (the default) gets an attempt store, so a capturable write is reversible and flows under governed, as the runner does; `--local` explains `recipe run --local` without `--ledger-dir`, where every file write is gated. Explanation only; runtime unchanged.
 - 2026-12-03 `fix/deps-ws-websocket-driver` (#1814) — `ws` ^8.23.1 (bridge, extension) and `websocket-driver` 0.8.3 (push-relay) for advisories published 2026-12-01 that failed the production CVE gate on every branch; stale node-forge allowlist entry removed; license inventory regenerated.
 - 2026-11-16 `fix/policy-explain-fan-out-child` (#1809) — `patchwork policy explain` classifies a `fan_out` step as the tool it runs per item, as both runners already gate it; it used to print ALLOWED ("tool does not write") for a batch the runner holds for a human, and ALLOWED for an undeclared child write the runner refuses. Explanation only; runtime unchanged.

@@ -12,7 +12,9 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { governanceReport } from "../governance/doctorReport.js";
 import {
+  clearConfigCache,
   loadConfig,
   type PatchworkConfig,
   saveConfig,
@@ -229,6 +231,30 @@ interface InitResult {
   preToolUseHook: "added" | "already-wired" | "error";
 }
 
+/**
+ * Doctor's governance verdict for the config init just wrote, or undefined if
+ * it cannot be computed (init must not fail on a reporting step).
+ */
+function initGovernancePosture(
+  configPath: string,
+  recipesDir: string,
+  patchworkDir: string,
+): { governed: boolean; reasons: string[] } | undefined {
+  try {
+    clearConfigCache();
+    const r = governanceReport({
+      config: loadConfig(configPath),
+      recipesDir,
+      workersDir: join(patchworkDir, "workers"),
+    });
+    return { governed: r.governed, reasons: r.reasons };
+  } catch {
+    return undefined;
+  } finally {
+    clearConfigCache();
+  }
+}
+
 export async function runPatchworkInit(
   argv: string[],
   opts: {
@@ -375,9 +401,37 @@ export async function runPatchworkInit(
   }
   log(`  ✓ config ${configAction}: ${configPath}\n`);
   if (configAction !== "merged") {
+    // Say what `patchwork doctor` will say about the config just written,
+    // computed by doctor's own report rather than restated here: a new user
+    // whose first two commands disagree has no reason to trust either. The
+    // data boundary is deliberately opt-in, so a fresh install is NOT
+    // GOVERNED until a privacy destination is registered — and init says so.
     log(
-      "  ✓ governed profile ON — approval gate high, automated runs gated, agent steps contained, plugins allowlisted (`patchwork doctor` shows the full posture)\n",
+      "  ✓ governed profile ON — approval gate high, automated runs gated, agent steps contained, plugins allowlisted\n",
     );
+    const posture = initGovernancePosture(configPath, recipesDir, patchworkDir);
+    if (posture?.governed) {
+      log("  ✓ `patchwork doctor` will report: GOVERNED\n");
+    } else if (posture) {
+      const boundaryOff = posture.reasons.some((r) =>
+        /no model destination/.test(r),
+      );
+      if (boundaryOff) {
+        log(
+          "  ! data boundary OFF (opt-in) — agent prompts may go to any model with no data-boundary decision\n",
+        );
+      }
+      log(
+        "  ! `patchwork doctor` will report NOT GOVERNED until this is fixed:\n",
+      );
+      for (const r of posture.reasons) log(`      - ${r}\n`);
+      if (boundaryOff) {
+        log(
+          "    Register a destination under privacy.destinations in config.json (see docs/guide/configuration.md);\n" +
+            "    `patchwork privacy suggest` drafts one from your installed recipes.\n",
+        );
+      }
+    }
   } else if (existing && existing.profile !== "governed") {
     log(
       "  · profile unchanged (existing install). Opt in with `patchwork profile governed`; `patchwork doctor` shows what is currently enforced.\n",
