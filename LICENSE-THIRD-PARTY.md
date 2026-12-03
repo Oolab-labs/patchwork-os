@@ -268,7 +268,7 @@ not that it is unlicensed; check the package itself before relying on it.
 | node-cron | 4.6.0 | ISC |
 | require-from-string | 2.0.2 | MIT |
 | undici | 6.29.1 | MIT |
-| ws | 8.21.0 | MIT |
+| ws | 8.23.1 | MIT |
 | yaml | 2.8.3 | ISC |
 
 ### services/push-relay — 239 packages
@@ -502,8 +502,8 @@ not that it is unlicensed; check the package itself before relying on it.
 | vary | 1.1.2 | MIT |
 | verror | 1.10.1 | MIT |
 | webidl-conversions | 3.0.1 | BSD-2-Clause |
-| websocket-driver | 0.7.5 | Apache-2.0 |
-| websocket-extensions | 0.1.4 | Apache-2.0 |
+| websocket-driver | 0.8.3 | Apache-2.0 |
+| websocket-extensions | 0.3.0 | Apache-2.0 |
 | whatwg-url | 5.0.0 | MIT |
 | wrap-ansi | 7.0.0 | MIT |
 | wrap-ansi/node_modules/ansi-styles | 4.3.0 | MIT |
@@ -519,7 +519,7 @@ not that it is unlicensed; check the package itself before relying on it.
 
 | Package | Version | Licence |
 |---|---|---|
-| ws | 8.21.0 | MIT |
+| ws | 8.23.1 | MIT |
 
 </details>
 
