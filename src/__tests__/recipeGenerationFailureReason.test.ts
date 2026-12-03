@@ -10,6 +10,8 @@
  * list for weeks.
  */
 
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../recipesHttp.js", () => ({
@@ -29,7 +31,7 @@ vi.mock("../recipesHttp.js", () => ({
 vi.mock("../patchworkConfig.js", () => ({
   loadConfig: vi.fn().mockReturnValue({}),
   saveConfig: vi.fn(),
-  defaultConfigPath: "/tmp/patchwork.json",
+  defaultConfigPath: "patchwork-test-config.json",
 }));
 
 vi.mock("../activationMetrics.js", () => ({ recordRecipeRun: vi.fn() }));
@@ -60,7 +62,7 @@ async function wire(task: Record<string, unknown>) {
       listInFlight: vi.fn().mockReturnValue([]),
     },
     recipeRunLog: null,
-    workdir: "/tmp/ws",
+    workdir: path.join(os.tmpdir(), "ws"),
     logger: {},
   });
   ro.wireServerFns();
