@@ -6261,7 +6261,7 @@ if (process.argv[2] === "policy") {
       !args[1]
     ) {
       process.stdout.write(
-        "Usage: patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--json]\n\n" +
+        "Usage: patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--local] [--json]\n\n" +
           "What can this recipe / worker / tool actually do right now, and why?\n" +
           "Walks every gate in runtime order — kill switch, tool registration, worker\n" +
           "authority, tool tier, trigger, privacy, standing permission — using the SAME\n" +
@@ -6269,7 +6269,10 @@ if (process.argv[2] === "policy") {
           "Pass a tool id (or `agent`) to restrict to matching steps. Reads only.\n\n" +
           "  --start <s>  explain a run started this way instead of the way the\n" +
           "               recipe fires on its own: `manual` is a dashboard Run now\n" +
-          "               (a cron recipe started by hand is evaluated as manual).\n",
+          "               (a cron recipe started by hand is evaluated as manual).\n" +
+          "  --local      explain `recipe run --local` without --ledger-dir, which\n" +
+          "               has no rollback store: file writes cannot be undone and\n" +
+          "               are gated under governed. Default is a bridge run.\n",
       );
       process.exit(verb === "explain" && !args[1] ? 2 : 0);
     }
@@ -6299,7 +6302,7 @@ if (process.argv[2] === "policy") {
       // check above looks at args[1], which is the flag here, so without this
       // an undefined recipe reached the explainer and crashed.
       process.stderr.write(
-        "Usage: patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--json]\n",
+        "Usage: patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--local] [--json]\n",
       );
       process.exit(2);
     }
@@ -6309,6 +6312,7 @@ if (process.argv[2] === "policy") {
         ...(startRaw !== undefined && {
           start: startRaw as "manual" | "cron" | "webhook",
         }),
+        ...(args.includes("--local") && { run: "local" as const }),
       });
       process.stdout.write(
         args.includes("--json")

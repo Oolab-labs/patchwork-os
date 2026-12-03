@@ -54,7 +54,9 @@ import {
   fanOutChildToolId,
 } from "../recipes/fanOutChild.js";
 import {
+  type ExplainRunPath,
   explainRollbackability,
+  ROLLBACK_BACKED_TOOLS,
   reversibilityCeilingFor,
 } from "../recipes/fileWriteRollbackability.js";
 import { findYamlRecipePath } from "../recipesHttp.js";
@@ -81,6 +83,11 @@ export interface ExplainReport {
   recipe: string;
   file: string;
   trigger: TriggerKind;
+  /**
+   * The run path explained (see `ExplainRunPath`). It decides whether a file
+   * write can be rolled back, and therefore whether governed gates it.
+   */
+  run: ExplainRunPath;
   profileMode: string;
   workerId?: string;
   plugins: Array<{ spec: string; allowed: boolean; reason: string }>;
@@ -101,6 +108,15 @@ export interface ExplainOptions {
    * (`policyTriggerFor`). Absent ⇒ the declared trigger.
    */
   start?: RunStartSource;
+  /**
+   * Which run path to explain. Default `bridge`: the bridge gives every run an
+   * attempt store, so rollback-able file writes are reversible. `local` is
+   * `recipe run --local` without `--ledger-dir`, where nothing can be rolled
+   * back. The runner reaches different verdicts on the two.
+   */
+  run?: ExplainRunPath;
+  /** Workspace the file paths resolve against. Default: current directory. */
+  workdir?: string;
 }
 
 function resolveRecipeFile(ref: string, recipesDir: string): string | null {
@@ -251,11 +267,16 @@ export async function explainRecipePolicy(
           }),
         )
       : undefined;
-    // INV-1: same instance ceiling the runner applies (no run ⇒ no rollback
-    // log ⇒ an fs write is not reversible).
+    // INV-1: the instance ceiling the runner applies on the run path being
+    // explained — reversible only where that path has a rollback store.
     const ceiling = fanOutChild
       ? fanOutChildReversibilityCeiling(fanOutChild)
-      : reversibilityCeilingFor(explainRollbackability(toolId));
+      : reversibilityCeilingFor(
+          explainRollbackability(toolId, step, {
+            workdir: opts.workdir ?? process.cwd(),
+            run: opts.run ?? "bridge",
+          }),
+        );
     const tool = toolFactsFor(
       gateToolId,
       containment ? { containment } : undefined,
@@ -366,6 +387,7 @@ export async function explainRecipePolicy(
     recipe: name,
     file,
     trigger,
+    run: opts.run ?? "bridge",
     profileMode: profile.mode,
     ...(workerId && { workerId }),
     plugins,
@@ -389,6 +411,14 @@ export function formatExplainReport(r: ExplainReport): string {
     out.push(`PROFILE: ${r.profileMode.toUpperCase()}`);
     out.push("No tool or agent steps to explain.");
     return out.join("\n");
+  }
+  if (r.steps.some((s) => ROLLBACK_BACKED_TOOLS.has(s.toolId))) {
+    out.push(
+      r.run === "local"
+        ? "RUN PATH: LOCAL (recipe run --local, no --ledger-dir) — no rollback store, so file writes cannot be undone"
+        : "RUN PATH: BRIDGE — each run gets its own rollback store, so a file write whose prior content can be captured is reversible (use --local for `recipe run --local`)",
+    );
+    out.push("");
   }
   for (const s of r.steps) {
     out.push(`STEP: ${s.stepId}`);
