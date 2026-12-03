@@ -861,6 +861,42 @@ export interface BuildSchedulerDeps {
 // Class
 // ---------------------------------------------------------------------------
 
+/** Longest CLI explanation appended to a generic exit-code error. */
+const MAX_FAILURE_DETAIL_CHARS = 300;
+
+/**
+ * Error text for a failed AI recipe task. The subprocess driver records a
+ * non-zero exit as the bare "Process exited with code N" and leaves the
+ * CLI's own reason (an expired login, a usage limit) in `output` or
+ * `stderrTail`. Returning only the bare form made an expired login look
+ * like a crash, so append the reason, capped. A specific errorMessage is
+ * returned unchanged.
+ */
+function describeTaskFailure(task: {
+  status: string;
+  output?: string | null;
+  stderrTail?: string | null;
+  errorMessage?: string | null;
+}): string {
+  const base = task.errorMessage ?? `Task ended with status: ${task.status}`;
+  if (
+    task.errorMessage &&
+    !/^Process exited with code -?\d+$/.test(task.errorMessage)
+  ) {
+    return base;
+  }
+  const detail = (task.output?.trim() || task.stderrTail?.trim() || "").replace(
+    /\s+/g,
+    " ",
+  );
+  if (!detail) return base;
+  const capped =
+    detail.length > MAX_FAILURE_DETAIL_CHARS
+      ? `${detail.slice(0, MAX_FAILURE_DETAIL_CHARS)}…`
+      : detail;
+  return `${base}: ${capped}`;
+}
+
 export class RecipeOrchestration {
   constructor(private readonly deps: RecipeOrchestrationDeps) {}
 
@@ -1702,10 +1738,7 @@ export class RecipeOrchestration {
       }
 
       if (task.status !== "done" || !task.output) {
-        return {
-          ok: false,
-          error: task.errorMessage ?? `Task ended with status: ${task.status}`,
-        };
+        return { ok: false, error: describeTaskFailure(task) };
       }
 
       // Cap model output before regex/parse so a runaway response (model
@@ -1885,10 +1918,7 @@ export class RecipeOrchestration {
       }
 
       if (task.status !== "done" || !task.output) {
-        return {
-          ok: false,
-          error: task.errorMessage ?? `Task ended with status: ${task.status}`,
-        };
+        return { ok: false, error: describeTaskFailure(task) };
       }
 
       const truncationWarnings: string[] = [];
