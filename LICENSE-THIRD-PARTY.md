@@ -268,7 +268,7 @@ not that it is unlicensed; check the package itself before relying on it.
 | node-cron | 4.6.0 | ISC |
 | require-from-string | 2.0.2 | MIT |
 | undici | 6.29.1 | MIT |
-| ws | 8.21.0 | MIT |
+| ws | 8.23.1 | MIT |
 | yaml | 2.8.3 | ISC |
 
 ### services/push-relay — 239 packages
@@ -296,7 +296,7 @@ not that it is unlicensed; check the package itself before relying on it.
 | @js-sdsl/ordered-map | 4.4.2 | MIT |
 | @nodable/entities | 3.1.0 | MIT |
 | @opentelemetry/api | 1.9.1 | Apache-2.0 |
-| @parse/node-apn | 8.1.0 | MIT |
+| @parse/node-apn | 8.2.0 | MIT |
 | @protobufjs/aspromise | 1.1.2 | BSD-3-Clause |
 | @protobufjs/base64 | 1.1.2 | BSD-3-Clause |
 | @protobufjs/codegen | 2.0.5 | BSD-3-Clause |
@@ -375,8 +375,8 @@ not that it is unlicensed; check the package itself before relying on it.
 | extsprintf | 1.4.1 | MIT |
 | farmhash-modern | 1.1.0 | MIT |
 | fast-deep-equal | 3.1.3 | MIT |
-| fast-xml-builder | 1.3.1 | MIT |
-| fast-xml-parser | 5.12.0 | MIT |
+| fast-xml-builder | 1.3.2 | MIT |
+| fast-xml-parser | 5.12.1 | MIT |
 | faye-websocket | 0.11.4 | Apache-2.0 |
 | finalhandler | 1.3.2 | MIT |
 | finalhandler/node_modules/debug | 2.6.9 | MIT |
@@ -445,7 +445,7 @@ not that it is unlicensed; check the package itself before relying on it.
 | ms | 2.0.0 | MIT |
 | negotiator | 0.6.3 | MIT |
 | node-fetch | 2.7.0 | MIT |
-| node-forge | 1.4.3 | (BSD-3-Clause OR GPL-2.0) |
+| node-forge | 1.4.4 | (BSD-3-Clause OR GPL-2.0) |
 | object-hash | 3.0.0 | MIT |
 | object-inspect | 1.13.4 | MIT |
 | on-finished | 2.4.1 | MIT |
@@ -502,13 +502,13 @@ not that it is unlicensed; check the package itself before relying on it.
 | vary | 1.1.2 | MIT |
 | verror | 1.10.1 | MIT |
 | webidl-conversions | 3.0.1 | BSD-2-Clause |
-| websocket-driver | 0.7.5 | Apache-2.0 |
-| websocket-extensions | 0.1.4 | Apache-2.0 |
+| websocket-driver | 0.8.3 | Apache-2.0 |
+| websocket-extensions | 0.3.0 | Apache-2.0 |
 | whatwg-url | 5.0.0 | MIT |
 | wrap-ansi | 7.0.0 | MIT |
 | wrap-ansi/node_modules/ansi-styles | 4.3.0 | MIT |
 | wrappy | 1.0.2 | ISC |
-| xml-naming | 0.3.0 | MIT |
+| xml-naming | 0.3.1 | MIT |
 | y18n | 5.0.8 | ISC |
 | yallist | 4.0.0 | ISC |
 | yargs | 17.7.2 | MIT |
@@ -519,7 +519,7 @@ not that it is unlicensed; check the package itself before relying on it.
 
 | Package | Version | Licence |
 |---|---|---|
-| ws | 8.21.0 | MIT |
+| ws | 8.23.1 | MIT |
 
 </details>
 
