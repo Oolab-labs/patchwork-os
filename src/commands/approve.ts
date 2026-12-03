@@ -88,7 +88,8 @@ function usage(action: "approve" | "reject"): string {
     `usage: patchwork ${action} <callId> [--review] [--json]${extra}\n\n` +
     `  --review   print the queued action and confirm before deciding\n` +
     `  --json     machine-readable result\n\n` +
-    `List what is pending with: patchwork approvals\n`
+    "Find the callId on the dashboard's Approvals page (`patchwork approvals`\n" +
+    "prints decision statistics, not the pending list).\n"
   );
 }
 
@@ -151,7 +152,7 @@ export async function runApproveCommand(
   if (!CALL_ID_RE.test(callId)) {
     deps.writeErr(
       `[${action}] '${callId}' is not a callId (expected letters, digits and hyphens).\n` +
-        `  Copy one from the dashboard, or run: patchwork approvals\n`,
+        `  Copy one from the dashboard's Approvals page (\`patchwork approvals\` prints statistics, not the pending list).\n`,
     );
     deps.exit(1);
     return;
@@ -273,7 +274,7 @@ export async function runApproveCommand(
   } else if (res.status === 404) {
     deps.writeErr(
       `[${action}] ${callId} is not pending — it may have expired or never existed.\n` +
-        `  Run: patchwork approvals\n`,
+        `  The dashboard's Approvals page lists what is still pending.\n`,
     );
   } else if (res.status === 401) {
     deps.writeErr(

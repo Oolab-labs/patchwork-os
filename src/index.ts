@@ -3649,8 +3649,8 @@ if (process.argv[2] === "recipe" && process.argv[3] === "rollback") {
   const usage =
     "Usage: patchwork recipe rollback <name> --run <taskId> [--dry-run] [--json]\n" +
     "       patchwork recipe rollback <name> --attempt <id> --ledger-dir <path> [--dry-run] [--json]\n\n" +
-    "--run resolves an automated run (its taskId from `patchwork recipe runs` /\n" +
-    "the dashboard) to its own attempt store. --dry-run, on either form, lists\n" +
+    "--run resolves an automated run (its taskId, shown on the dashboard's run\n" +
+    "page) to its own attempt store. --dry-run, on either form, lists\n" +
     "what would be restored or deleted without changing anything.\n\n" +
     "Undoes a recipe attempt's file.write/file.append side effects by restoring\n" +
     "each touched file to its pre-run content (or deleting it, if the run\n" +

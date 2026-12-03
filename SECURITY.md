@@ -75,7 +75,7 @@ For users running Patchwork OS:
 
 - Pin to a specific `1.2.X` rather than the floating `@latest` tag if reproducibility matters more than fast updates.
 - The bridge auth token in `~/.claude/ide/<port>.lock` is mode `0o600`; preserve those permissions.
-- The write kill switch (`PATCHWORK_WRITES_DISABLED`) is captured at startup and frozen — do not rely on runtime mutation to disable writes.
+- The write kill switch is engaged at runtime with `patchwork kill-switch engage` (alias `patchwork panic`) and released with `patchwork kill-switch release`. It can also be set before startup with `PATCHWORK_FLAG_KILL_SWITCH_WRITES=1`; that environment value is captured when the bridge starts and frozen, so changing the environment of a running bridge does not engage or release it.
 - For remote deployments, always front the bridge with a TLS-terminating reverse proxy. See [docs/remote-access.md](docs/remote-access.md).
 - Plugin manifests with unknown capability tokens are rejected at parse time. The capability allowlist is intentionally empty until specific runtime enforcement is wired per capability — see [src/pluginLoader.ts](src/pluginLoader.ts) for the current allowlist and [docs/adr/](docs/adr/) for the rationale.
 

@@ -95,7 +95,7 @@ function readLegacyTokenFile(filePath: string): BridgeTokenFile | null {
 function warnIfTokenIsOld(createdAt: number): void {
   if (Date.now() - createdAt > MAX_AGE_MS) {
     console.warn(
-      "[claude-ide-bridge] Bridge token is >90 days old — consider rotating by deleting ~/.claude/ide/bridge-token.json or using --fixed-token",
+      "[claude-ide-bridge] Bridge token is >90 days old — the token is kept in the secure store (not a file) and there is no rotation command yet; to rotate, start the bridge with --fixed-token <new-uuid>",
     );
   }
 }
