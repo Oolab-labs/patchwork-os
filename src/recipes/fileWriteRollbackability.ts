@@ -15,10 +15,13 @@
  * the write. Nothing here claims atomicity against a hostile local process
  * racing that window.
  */
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { Reversibility } from "../workers/actionClass.js";
 import {
   assessRollbackability,
-  type FileRollbackLog,
+  FileRollbackLog,
   type Rollbackability,
   rollbackabilityWorsened,
 } from "./fileRollback.js";
@@ -77,13 +80,60 @@ export function assertRollbackNotWorsened(
 }
 
 /**
- * What `patchwork policy explain` must assume: an explanation is not a run, so
- * no rollback log exists for it — the same state every automated run is in.
- * Explaining a rollback-backed write as `reversible` here would print ALLOW for
- * a step the runner gates, i.e. an explanation that disagrees with enforcement.
+ * How a run being EXPLAINED is started, as far as rollback is concerned.
+ *
+ * - `bridge`: every run the bridge starts (cron, webhook, automation hook,
+ *   dashboard "Run now", `recipe run` through the bridge) gets its own
+ *   attempt store (`attemptStoreFor`, recipeOrchestration.ts), so a file
+ *   write whose pre-image can be captured is reversible.
+ * - `local`: `recipe run --local` with no `--ledger-dir`, and any runner given
+ *   no ledger, has no rollback log, so every file write is `unavailable`.
+ */
+export type ExplainRunPath = "bridge" | "local";
+
+/**
+ * What `patchwork policy explain` (and the control-boundary preview) must
+ * assume for a rollback-backed write: the answer the RUNNER would reach on the
+ * run path being explained.
+ *
+ * With no context, or for a `local` run, there is no rollback log, so the write
+ * is `unavailable`. For a `bridge` run the answer comes from the same
+ * inspection the runner uses (`FileRollbackLog.assess`), against a fresh,
+ * empty store in a throwaway directory — i.e. the state a new attempt store is
+ * in. Nothing under `run-ledgers/` is created, and the target is only read.
+ *
+ * This used to return `unavailable` unconditionally, on the premise that every
+ * automated run lacks a rollback log. Attempt stores made that false, and the
+ * explanation then printed HUMAN APPROVAL REQUIRED for writes the governed
+ * runner performed with none — an explanation overstating the protection in
+ * force.
+ *
+ * The path is taken from the step's literal `path:` (the explanation has no
+ * run context to render templates with). A templated path explains as the
+ * literal string; the runner renders it first.
  */
 export function explainRollbackability(
   toolId: string,
+  params?: Record<string, unknown>,
+  ctx?: { workdir: string; run: ExplainRunPath },
 ): Rollbackability | undefined {
-  return ROLLBACK_BACKED_TOOLS.has(toolId) ? "unavailable" : undefined;
+  if (!ROLLBACK_BACKED_TOOLS.has(toolId)) return undefined;
+  if (!ctx || ctx.run === "local") return "unavailable";
+  let scratch: string | undefined;
+  try {
+    scratch = mkdtempSync(path.join(os.tmpdir(), "pw-explain-rollback-"));
+    const log = new FileRollbackLog({
+      dir: scratch,
+      scopeKey: "policy-explain",
+    });
+    return stepRollbackability(toolId, params, {
+      workdir: ctx.workdir,
+      fileRollbackLog: log,
+    });
+  } catch {
+    // Could not even build a scratch store: claim nothing reversible.
+    return "unavailable";
+  } finally {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
+  }
 }
