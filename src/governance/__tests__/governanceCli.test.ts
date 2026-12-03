@@ -183,16 +183,30 @@ steps:
       recipesDir: path.join(home, "recipes"),
       workersDir: path.join(home, "workers"),
       config: loadConfig(configPath),
+      workdir: home,
     });
     const finals = Object.fromEntries(
       gov.steps.map((s) => [s.toolId, s.result.final]),
     );
     expect(finals["file.read"]).toBe("ALLOW");
     expect(finals.agent).toBe("ALLOW"); // contained
-    // INV-1: this is a CRON recipe, which never has a rollback log, so the
-    // write cannot be undone and is not reversible. It used to explain as
-    // "reversible write flows" — the claim the runner now refuses to make.
-    expect(finals["file.write"]).toBe("HUMAN_APPROVAL_REQUIRED");
+    // INV-1: a cron tick runs through the bridge, which gives every attempt
+    // its own rollback store, so a new text file can be undone and flows.
+    // (This test used to assert the opposite on the premise that cron runs
+    // have no rollback log — false since attempt stores; the runner-backed
+    // check is policyExplainFileWriteRollback.test.ts.)
+    expect(finals["file.write"]).toBe("ALLOW");
+    const local = await explainRecipePolicy("invoice-review", {
+      recipesDir: path.join(home, "recipes"),
+      workersDir: path.join(home, "workers"),
+      config: loadConfig(configPath),
+      workdir: home,
+      run: "local",
+    });
+    expect(
+      local.steps.find((s) => s.toolId === "file.write")?.result.final,
+    ).toBe("HUMAN_APPROVAL_REQUIRED");
+    expect(formatExplainReport(local)).toMatch(/RUN PATH: LOCAL/);
     expect(finals["http.post"]).toBe("HUMAN_APPROVAL_REQUIRED"); // irreversible write asks
     const text = formatExplainReport(gov);
     expect(text).toMatch(/TRIGGER: CRON/);
