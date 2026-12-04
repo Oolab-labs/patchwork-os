@@ -13,7 +13,7 @@
  * Drives the built `dist/index.js`, skipped when it has not been built.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -99,4 +99,68 @@ describe("policy explain with flags but no recipe", () => {
       },
     );
   }
+});
+
+/**
+ * `recipe run --ledger-dir <d>` without `--attempt` used to be silently
+ * ignored: the rollback store is created only for an attempt, so the run had
+ * none, and under the governed profile its file writes then needed approval
+ * — with nothing saying the flag had done nothing. It must say so.
+ */
+describe("recipe run --ledger-dir without --attempt", () => {
+  const WARNING = "--ledger-dir is ignored without --attempt";
+  // `cli()` keeps stderr only on failure; the warning goes to stderr on a
+  // run that succeeds, so read both streams here.
+  function run(args: string[]) {
+    const r = spawnSync(process.execPath, [DIST, ...args], {
+      encoding: "utf-8",
+      env: { ...process.env, PATCHWORK_HOME: home },
+    });
+    return { status: r.status, stderr: r.stderr, out: r.stdout + r.stderr };
+  }
+  function recipeFile(): string {
+    const f = path.join(home, "probe.yaml");
+    writeFileSync(
+      f,
+      `apiVersion: patchwork.sh/v1
+name: probe
+trigger: { type: manual }
+steps:
+  - tool: file.read
+    path: probe.txt
+    into: x
+`,
+    );
+    return f;
+  }
+
+  it.skipIf(!existsSync(DIST))("warns that the flag is ignored", () => {
+    const r = run([
+      "recipe",
+      "run",
+      recipeFile(),
+      "--local",
+      "--dry-run",
+      "--ledger-dir",
+      path.join(home, "ledger"),
+    ]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.stderr).toContain(WARNING);
+  });
+
+  it.skipIf(!existsSync(DIST))("does not warn when --attempt is given", () => {
+    const r = run([
+      "recipe",
+      "run",
+      recipeFile(),
+      "--local",
+      "--dry-run",
+      "--attempt",
+      "a1",
+      "--ledger-dir",
+      path.join(home, "ledger"),
+    ]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.stderr).not.toContain(WARNING);
+  });
 });
