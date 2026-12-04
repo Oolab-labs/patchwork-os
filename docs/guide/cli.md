@@ -289,14 +289,14 @@ patchwork profile [show|governed|compat] [--json]
 ### `policy explain`
 
 ```bash
-patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--local] [--json]
+patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--local [--attempt <id>] [--ledger-dir <path>]] [--json]
 ```
 
 What this recipe can actually do right now, and why: walks every gate in runtime order — kill switch, tool registration, worker authority, tool tier, trigger, privacy, standing permission — using the same decision functions the runner enforces with. Pass a tool id (or `agent`) to restrict to matching steps. Read-only.
 
 By default the recipe is explained as it fires on its own (its declared trigger). `--start` explains a run started a particular way instead: the runner evaluates how a run was **started**, so a dashboard "Run now" of a recipe that declares `cron` is a manual start (`--start manual`) and is consulted for approval under the compat profile exactly like a manual recipe, while the scheduler's tick of the same recipe stays a cron start. The run row records the same start source in its `trigger` field (`manual`, `cron`, `webhook`, `automation`). A run started with no start source — `recipe run` from the CLI, a replay — keeps the previous derivation from the recipe's declared trigger.
 
-A `file.write` / `file.append` is reversible only where the run has a rollback store. Every run the bridge starts gets one, so by default the explanation assumes a bridge run: a write whose prior content can be captured (a new file, or an existing text file) is reversible and flows under governed, while a binary or unreadable target is gated. `--local` explains `recipe run --local` without `--ledger-dir`, which has no store, so every file write is gated. The paths are read from the step's literal `path:` against the current directory; nothing is written.
+A `file.write` / `file.append` is reversible only where the run has a rollback store. Every run the bridge starts gets one, so by default the explanation assumes a bridge run: a write whose prior content can be captured (a new file, or an existing text file) is reversible and flows under governed, while a binary or unreadable target is gated. `--local` explains `recipe run --local`, which has a store only when `--attempt` is given: without one every file write is gated. `--local --attempt <id> [--ledger-dir <path>]` explains a run with those flags — the store in `--ledger-dir`, else `~/.patchwork` — and reads a resumed attempt's existing ledger without writing to it. A `--ledger-dir` with no `--attempt` is ignored by `recipe run`, and the explanation says so. The paths are read from the step's literal `path:` against the current directory; nothing is written.
 
 ## Other
 

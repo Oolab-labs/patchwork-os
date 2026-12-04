@@ -6261,7 +6261,7 @@ if (process.argv[2] === "policy") {
       !args[1]
     ) {
       process.stdout.write(
-        "Usage: patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--local] [--json]\n\n" +
+        "Usage: patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--local [--attempt <id>] [--ledger-dir <path>]] [--json]\n\n" +
           "What can this recipe / worker / tool actually do right now, and why?\n" +
           "Walks every gate in runtime order — kill switch, tool registration, worker\n" +
           "authority, tool tier, trigger, privacy, standing permission — using the SAME\n" +
@@ -6270,9 +6270,15 @@ if (process.argv[2] === "policy") {
           "  --start <s>  explain a run started this way instead of the way the\n" +
           "               recipe fires on its own: `manual` is a dashboard Run now\n" +
           "               (a cron recipe started by hand is evaluated as manual).\n" +
-          "  --local      explain `recipe run --local` without --ledger-dir, which\n" +
-          "               has no rollback store: file writes cannot be undone and\n" +
-          "               are gated under governed. Default is a bridge run.\n",
+          "  --local      explain `recipe run --local`. Default is a bridge run.\n" +
+          "               Without --attempt it has no rollback store: file writes\n" +
+          "               cannot be undone and are gated under governed.\n" +
+          "  --attempt <id>     with --local: the run has a rollback store, as\n" +
+          "               `recipe run --local --attempt <id>` does. A resumed\n" +
+          "               attempt is read from its ledger, never written.\n" +
+          "  --ledger-dir <path>  with --local --attempt: where that store lives\n" +
+          "               (default ~/.patchwork). Ignored without --attempt, as\n" +
+          "               the runner ignores it.\n",
       );
       process.exit(verb === "explain" && !args[1] ? 2 : 0);
     }
@@ -6289,20 +6295,47 @@ if (process.argv[2] === "policy") {
       );
       process.exit(2);
     }
+    // Flags that take a value: `--flag value` or `--flag=value`. Their value
+    // positions are skipped below so they are never read as recipe or tool.
+    const valueIdx = new Set<number>();
+    if (startIdx >= 0) valueIdx.add(startIdx + 1);
+    const flagValue = (flag: string): string | undefined => {
+      const eq = args.find((a) => a.startsWith(`${flag}=`));
+      if (eq !== undefined) return eq.slice(flag.length + 1);
+      const i = args.indexOf(flag);
+      if (i < 0) return undefined;
+      valueIdx.add(i + 1);
+      const v = args[i + 1];
+      if (v === undefined || v.startsWith("--")) {
+        process.stderr.write(`[policy] ${flag} requires a value\n`);
+        process.exit(2);
+      }
+      return v;
+    };
+    const attempt = flagValue("--attempt");
+    const ledgerDir = flagValue("--ledger-dir");
+    if (
+      (attempt !== undefined || ledgerDir !== undefined) &&
+      !args.includes("--local")
+    ) {
+      process.stderr.write(
+        "[policy] --attempt and --ledger-dir describe `recipe run --local`; add --local\n",
+      );
+      process.exit(2);
+    }
     const { explainRecipePolicy, formatExplainReport } = await import(
       "./commands/policyExplain.js"
     );
-    const positional = args.slice(1).filter(
-      // `i` indexes args.slice(1), so the --start VALUE (args[startIdx + 1])
-      // sits at i === startIdx and must not be read as the recipe or tool.
-      (a, i) => !a.startsWith("--") && !(startIdx >= 0 && i === startIdx),
-    );
+    const positional = args
+      .slice(1)
+      // `i` indexes args.slice(1), so a flag VALUE at args[k] sits at i === k - 1.
+      .filter((a, i) => !a.startsWith("--") && !valueIdx.has(i + 1));
     if (!positional[0]) {
       // Only flags were given (`--json`, `--start manual`). The bare-verb
       // check above looks at args[1], which is the flag here, so without this
       // an undefined recipe reached the explainer and crashed.
       process.stderr.write(
-        "Usage: patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--local] [--json]\n",
+        "Usage: patchwork policy explain <recipe|file.yaml> [tool] [--start manual|cron|webhook] [--local [--attempt <id>] [--ledger-dir <path>]] [--json]\n",
       );
       process.exit(2);
     }
@@ -6313,6 +6346,8 @@ if (process.argv[2] === "policy") {
           start: startRaw as "manual" | "cron" | "webhook",
         }),
         ...(args.includes("--local") && { run: "local" as const }),
+        ...(attempt !== undefined && { attempt }),
+        ...(ledgerDir !== undefined && { ledgerDir }),
       });
       process.stdout.write(
         args.includes("--json")

@@ -83,7 +83,7 @@ const LOG_FILENAME = "file_rollback.jsonl";
 const DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
 
 /** See WriteEffectLedger's `assertSafeLedgerDir` — identical rationale. */
-function assertSafeDir(dir: string): void {
+export function assertSafeDir(dir: string): void {
   if (typeof dir !== "string" || dir.length === 0) {
     throw new Error("dir must be a non-empty string");
   }

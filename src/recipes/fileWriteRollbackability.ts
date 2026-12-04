@@ -15,7 +15,14 @@
  * the write. Nothing here claims atomicity against a hostile local process
  * racing that window.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  accessSync,
+  existsSync,
+  constants as fsConstants,
+  mkdtempSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Reversibility } from "../workers/actionClass.js";
@@ -86,21 +93,58 @@ export function assertRollbackNotWorsened(
  *   dashboard "Run now", `recipe run` through the bridge) gets its own
  *   attempt store (`attemptStoreFor`, recipeOrchestration.ts), so a file
  *   write whose pre-image can be captured is reversible.
- * - `local`: `recipe run --local` with no `--ledger-dir`, and any runner given
- *   no ledger, has no rollback log, so every file write is `unavailable`.
+ * - `local`: `recipe run --local`. It has a rollback store only when
+ *   `--attempt` is given (in `--ledger-dir`, else PATCHWORK_HOME); without
+ *   one — `--ledger-dir` alone is ignored — every file write is `unavailable`.
  */
 export type ExplainRunPath = "bridge" | "local";
+
+/**
+ * The store a `recipe run --local --attempt <id>` run would write pre-images
+ * to: the ledger dir the CLI resolves, and the attempt's scope key in it.
+ */
+export interface LocalRollbackStore {
+  ledgerDir: string;
+  scopeKey: string;
+}
+
+/**
+ * Could `mkdir -p dir` succeed? Walks up to the nearest existing ancestor and
+ * asks whether it is a writable directory — the check the runner's store
+ * makes by actually creating the directory, which explaining must not do.
+ */
+function couldCreateDir(dir: string): boolean {
+  let cur = dir;
+  while (!existsSync(cur)) {
+    const parent = path.dirname(cur);
+    if (parent === cur) return false;
+    cur = parent;
+  }
+  try {
+    if (!statSync(cur).isDirectory()) return false;
+    accessSync(cur, fsConstants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * What `patchwork policy explain` (and the control-boundary preview) must
  * assume for a rollback-backed write: the answer the RUNNER would reach on the
  * run path being explained.
  *
- * With no context, or for a `local` run, there is no rollback log, so the write
- * is `unavailable`. For a `bridge` run the answer comes from the same
- * inspection the runner uses (`FileRollbackLog.assess`), against a fresh,
- * empty store in a throwaway directory — i.e. the state a new attempt store is
- * in. Nothing under `run-ledgers/` is created, and the target is only read.
+ * With no context, or for a `local` run with no store, there is no rollback
+ * log, so the write is `unavailable`. Otherwise the answer comes from the same
+ * inspection the runner uses (`FileRollbackLog.assess`):
+ * - `bridge`: against a fresh, empty store in a throwaway directory — the
+ *   state a new attempt store is in. Nothing under `run-ledgers/` is created.
+ * - `local` with a store: against the REAL ledger dir when it exists, so a
+ *   resumed attempt answers from the pre-images it already captured, exactly
+ *   as the runner does; opening an existing dir writes nothing. When the dir
+ *   does not exist yet, against a throwaway store if the runner could create
+ *   it, else `unavailable` — the runner's store would be unusable.
+ * The target is only read.
  *
  * This used to return `unavailable` unconditionally, on the premise that every
  * automated run lacks a rollback log. Attempt stores made that false, and the
@@ -115,10 +159,32 @@ export type ExplainRunPath = "bridge" | "local";
 export function explainRollbackability(
   toolId: string,
   params?: Record<string, unknown>,
-  ctx?: { workdir: string; run: ExplainRunPath },
+  ctx?: {
+    workdir: string;
+    run: ExplainRunPath;
+    localStore?: LocalRollbackStore;
+  },
 ): Rollbackability | undefined {
   if (!ROLLBACK_BACKED_TOOLS.has(toolId)) return undefined;
-  if (!ctx || ctx.run === "local") return "unavailable";
+  if (!ctx) return "unavailable";
+  if (ctx.run === "local") {
+    const store = ctx.localStore;
+    if (!store) return "unavailable";
+    if (existsSync(store.ledgerDir)) {
+      try {
+        return stepRollbackability(toolId, params, {
+          workdir: ctx.workdir,
+          fileRollbackLog: new FileRollbackLog({
+            dir: store.ledgerDir,
+            scopeKey: store.scopeKey,
+          }),
+        });
+      } catch {
+        return "unavailable";
+      }
+    }
+    if (!couldCreateDir(store.ledgerDir)) return "unavailable";
+  }
   let scratch: string | undefined;
   try {
     scratch = mkdtempSync(path.join(os.tmpdir(), "pw-explain-rollback-"));
