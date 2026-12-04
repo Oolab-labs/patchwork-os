@@ -1575,6 +1575,15 @@ if (process.argv[2] === "recipe" && process.argv[3] === "run") {
     process.stderr.write(usage);
     process.exit(1);
   }
+  // The rollback store is created only for an attempt (see `resolvedLedgerDir`
+  // below), so a --ledger-dir alone does nothing. It used to do nothing
+  // silently: a local run then had no store, and under governed its file
+  // writes needed approval with no hint why. Warn; the exit contract is kept.
+  if (ledgerDir !== undefined && attemptId === undefined) {
+    process.stderr.write(
+      "Warning: --ledger-dir is ignored without --attempt. Add --attempt <id> (or --attempt new) to keep this run's rollback store there.\n",
+    );
+  }
   const recipeArg = recipeRef;
   (async () => {
     try {
