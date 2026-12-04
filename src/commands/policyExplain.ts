@@ -47,18 +47,24 @@ import {
 } from "../governance/profile.js";
 import { toolFactsFor } from "../governance/toolFacts.js";
 import { loadConfig } from "../patchworkConfig.js";
-import { patchworkPath } from "../patchworkHome.js";
+import { patchworkHome, patchworkPath } from "../patchworkHome.js";
 import { stepSandboxRequest } from "../recipes/agentExecutor.js";
 import {
   fanOutChildReversibilityCeiling,
   fanOutChildToolId,
 } from "../recipes/fanOutChild.js";
+import { assertSafeDir } from "../recipes/fileRollback.js";
 import {
   type ExplainRunPath,
   explainRollbackability,
+  type LocalRollbackStore,
   ROLLBACK_BACKED_TOOLS,
   reversibilityCeilingFor,
 } from "../recipes/fileWriteRollbackability.js";
+import {
+  assertValidManualRunId,
+  deriveScopeKey,
+} from "../recipes/idempotencyKey.js";
 import { findYamlRecipePath } from "../recipesHttp.js";
 import type { RunStartSource } from "../runLog.js";
 import "../recipes/tools/index.js";
@@ -88,6 +94,17 @@ export interface ExplainReport {
    * write can be rolled back, and therefore whether governed gates it.
    */
   run: ExplainRunPath;
+  /**
+   * For a `local` run given `--attempt`: the attempt and the ledger dir its
+   * rollback store lives in (`--ledger-dir`, else PATCHWORK_HOME).
+   */
+  localStore?: { attempt: string; ledgerDir: string };
+  /**
+   * A `--ledger-dir` given to a `local` run with no `--attempt`. The runner
+   * ignores it — no store is created — and the report says so rather than
+   * let the flag look like it bought rollback.
+   */
+  ignoredLedgerDir?: string;
   profileMode: string;
   workerId?: string;
   plugins: Array<{ spec: string; allowed: boolean; reason: string }>;
@@ -111,10 +128,21 @@ export interface ExplainOptions {
   /**
    * Which run path to explain. Default `bridge`: the bridge gives every run an
    * attempt store, so rollback-able file writes are reversible. `local` is
-   * `recipe run --local` without `--ledger-dir`, where nothing can be rolled
-   * back. The runner reaches different verdicts on the two.
+   * `recipe run --local`, which has a store only with `attempt`. The runner
+   * reaches different verdicts on the two.
    */
   run?: ExplainRunPath;
+  /**
+   * `recipe run --local --attempt <id>`: the run gets a rollback store.
+   * `new` is a fresh attempt. Only with `run: "local"`.
+   */
+  attempt?: string;
+  /**
+   * `recipe run --local --ledger-dir <dir>`: where the attempt store lives.
+   * Default PATCHWORK_HOME, as the CLI resolves it. Ignored by the runner
+   * without `attempt`. Only with `run: "local"`.
+   */
+  ledgerDir?: string;
   /** Workspace the file paths resolve against. Default: current directory. */
   workdir?: string;
 }
@@ -128,6 +156,25 @@ export async function explainRecipePolicy(
   ref: string,
   opts: ExplainOptions = {},
 ): Promise<ExplainReport> {
+  if (
+    (opts.attempt !== undefined || opts.ledgerDir !== undefined) &&
+    opts.run !== "local"
+  ) {
+    throw new Error(
+      "--attempt and --ledger-dir describe `recipe run --local`; add --local",
+    );
+  }
+  // Refuse what `recipe run --local` refuses, before anything else: the CLI
+  // validates the attempt id at its boundary, and the store's constructor
+  // rejects a relative or symlinked ledger dir.
+  const localLedgerDir =
+    opts.attempt !== undefined
+      ? (opts.ledgerDir ?? patchworkHome())
+      : undefined;
+  if (opts.attempt !== undefined) {
+    if (opts.attempt !== "new") assertValidManualRunId(opts.attempt);
+    assertSafeDir(localLedgerDir as string);
+  }
   const recipesDir = opts.recipesDir ?? patchworkPath("recipes");
   const file = resolveRecipeFile(ref, recipesDir);
   if (!file) {
@@ -135,6 +182,18 @@ export async function explainRecipePolicy(
   }
   const raw = parseYaml(readFileSync(file, "utf-8")) as Record<string, unknown>;
   const name = typeof raw.name === "string" ? raw.name : ref;
+  // The scope the runner would capture pre-images under. `new` mints a fresh
+  // id, so its scope holds nothing yet: any key no real attempt can have.
+  const localStore: LocalRollbackStore | undefined =
+    opts.attempt !== undefined && localLedgerDir
+      ? {
+          ledgerDir: localLedgerDir,
+          scopeKey:
+            opts.attempt === "new"
+              ? "policy-explain:new-attempt"
+              : deriveScopeKey(name, opts.attempt),
+        }
+      : undefined;
   const trigger = ((raw.trigger as { type?: string } | undefined)?.type ??
     "manual") as TriggerKind;
   // The trigger the RUNNER evaluates. A top-level chained run is the
@@ -275,6 +334,7 @@ export async function explainRecipePolicy(
           explainRollbackability(toolId, step, {
             workdir: opts.workdir ?? process.cwd(),
             run: opts.run ?? "bridge",
+            ...(localStore && { localStore }),
           }),
         );
     const tool = toolFactsFor(
@@ -388,11 +448,31 @@ export async function explainRecipePolicy(
     file,
     trigger,
     run: opts.run ?? "bridge",
+    ...(opts.attempt !== undefined &&
+      localLedgerDir && {
+        localStore: { attempt: opts.attempt, ledgerDir: localLedgerDir },
+      }),
+    ...(opts.attempt === undefined &&
+      opts.ledgerDir !== undefined && { ignoredLedgerDir: opts.ledgerDir }),
     profileMode: profile.mode,
     ...(workerId && { workerId }),
     plugins,
     steps,
   };
+}
+
+function runPathLine(r: ExplainReport): string {
+  if (r.run !== "local") {
+    return "RUN PATH: BRIDGE — each run gets its own rollback store, so a file write whose prior content can be captured is reversible (use --local for `recipe run --local`)";
+  }
+  if (r.localStore) {
+    return `RUN PATH: LOCAL (recipe run --local --attempt ${r.localStore.attempt}, ledger: ${r.localStore.ledgerDir}) — this attempt has a rollback store, so a file write whose prior content can be captured is reversible`;
+  }
+  return `RUN PATH: LOCAL (recipe run --local, no --attempt) — no rollback store, so file writes cannot be undone${
+    r.ignoredLedgerDir !== undefined
+      ? "; --ledger-dir is ignored without --attempt"
+      : " (add --attempt to explain a run that has one)"
+  }`;
 }
 
 export function formatExplainReport(r: ExplainReport): string {
@@ -413,11 +493,7 @@ export function formatExplainReport(r: ExplainReport): string {
     return out.join("\n");
   }
   if (r.steps.some((s) => ROLLBACK_BACKED_TOOLS.has(s.toolId))) {
-    out.push(
-      r.run === "local"
-        ? "RUN PATH: LOCAL (recipe run --local, no --ledger-dir) — no rollback store, so file writes cannot be undone"
-        : "RUN PATH: BRIDGE — each run gets its own rollback store, so a file write whose prior content can be captured is reversible (use --local for `recipe run --local`)",
-    );
+    out.push(runPathLine(r));
     out.push("");
   }
   for (const s of r.steps) {
