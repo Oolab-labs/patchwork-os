@@ -10,6 +10,7 @@
  * no" message.
  */
 
+import { AI_RECIPE_PROXY_TIMEOUT_MS } from "@/lib/aiProxyTimeout";
 import { bridgeFetch } from "@/lib/bridge";
 import { requireSameOrigin } from "@/lib/csrf";
 import {
@@ -34,6 +35,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const res = await bridgeFetch("/recipes/repair", {
       method: "POST",
+      signal: AbortSignal.timeout(AI_RECIPE_PROXY_TIMEOUT_MS),
       headers: {
         "content-type": req.headers.get("content-type") ?? "application/json",
       },
