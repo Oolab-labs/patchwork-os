@@ -1,0 +1,17 @@
+apiVersion: patchwork.sh/v1
+name: nightly-digest
+description: Every night, write a short digest of yesterday's commits to the inbox.
+allowWrites:
+  - file.write
+trigger:
+  type: cron
+  at: "* * * * *"
+steps:
+  - id: commits
+    tool: git.log_since
+    since: "24h"
+    into: commits
+  - id: write_digest
+    tool: file.write
+    path: ~/.patchwork/inbox/nightly-digest-{{date}}.md
+    content: "Commits since yesterday:\n{{commits}}\n"

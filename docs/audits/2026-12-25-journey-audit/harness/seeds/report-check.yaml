@@ -1,0 +1,17 @@
+apiVersion: patchwork.sh/v1
+name: report-check
+description: Every night, read the latest export and file a one-line summary in the inbox.
+allowWrites:
+  - file.write
+trigger:
+  type: cron
+  at: "* * * * *"
+steps:
+  - id: read_export
+    tool: file.read
+    path: ~/projects/demo-app/reports/latest.csv
+    into: export
+  - id: write_summary
+    tool: file.write
+    path: ~/.patchwork/inbox/report-check-{{date}}.md
+    content: "Latest export:\n{{export}}\n"
