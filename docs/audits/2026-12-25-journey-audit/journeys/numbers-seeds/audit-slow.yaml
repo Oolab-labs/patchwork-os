@@ -1,0 +1,46 @@
+apiVersion: patchwork.sh/v1
+name: audit-slow
+description: Audit fixture. Eight agent steps in a row, so that a run stays in progress long enough to be watched.
+trigger:
+  type: manual
+steps:
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture, step one. Reply with one line."
+      into: one
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture, step two. Reply with one line."
+      into: two
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture, step three. Reply with one line."
+      into: three
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture, step four. Reply with one line."
+      into: four
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture, step five. Reply with one line."
+      into: five
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture, step six. Reply with one line."
+      into: six
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture, step seven. Reply with one line."
+      into: seven
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture, step eight. Reply with one line."
+      into: eight

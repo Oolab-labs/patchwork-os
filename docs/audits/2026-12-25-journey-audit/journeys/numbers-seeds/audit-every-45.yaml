@@ -1,0 +1,10 @@
+apiVersion: patchwork.sh/v1
+name: audit-every-45
+description: Audit fixture. Scheduled every 45 minutes; reads one file and writes nothing.
+trigger:
+  type: cron
+  at: "*/45 * * * *"
+steps:
+  - tool: file.read
+    path: ~/projects/demo-app/README.md
+    into: readme

@@ -1,0 +1,17 @@
+apiVersion: patchwork.sh/v1
+name: audit-soft-fail
+description: Audit fixture. Two of its three steps fail; the recipe is set to carry on, so the run finishes done.
+on_error:
+  fallback: log_only
+trigger:
+  type: manual
+steps:
+  - tool: file.read
+    path: ~/projects/demo-app/reports/absent-a.csv
+    into: first
+  - tool: file.read
+    path: ~/projects/demo-app/reports/absent-b.csv
+    into: second
+  - tool: file.read
+    path: ~/projects/demo-app/README.md
+    into: readme

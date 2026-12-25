@@ -1,0 +1,14 @@
+apiVersion: patchwork.sh/v1
+name: audit-agent-then-fail
+description: Audit fixture. One agent step, then a step that reads a file that is not there, so every run fails after its agent step has finished.
+trigger:
+  type: manual
+steps:
+  - agent:
+      data_policy:
+        classification: internal
+      prompt: "Audit fixture. Reply with one line."
+      into: note
+  - tool: file.read
+    path: ~/projects/demo-app/reports/absent-after-agent.csv
+    into: missing

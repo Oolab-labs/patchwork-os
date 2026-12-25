@@ -27,7 +27,7 @@ Labels: **observed** (seen running), **read** (read in source or docs),
 | 8 | *Not written anywhere* | Works out that the credentials `init` saved must be handed to the dashboard, copies `~/.patchwork/.env` to `dashboard/.env.local`, stops and reruns `npm start` | The login page appears. | — |
 | 9 | The login page | Types the password `init` printed in step 2 | Lands on Overview with the Simple menu. Banner: bridge offline. | — |
 | 10 | The banner's own command | `patchwork start --port 3101` | Starts a bridge on a different port, and warns about it. See below. | — |
-| 11 | — | Reloads the dashboard | "Connected". The onboarding list reads "2 of 4 done". | — |
+| 11 | — | Reloads the dashboard | "Connected". The onboarding list reads "2 of 4 done". See the note on steps 10 and 11. | — |
 
 Command time, steps 1 to 6: **76 seconds**. Typing, reading and the time spent
 stuck at step 7 are a person's, and were not measured here.
@@ -70,8 +70,10 @@ and follow it somewhere unhelpful (inferred).
 ### Step 4 — two critical advisories on first install (observed)
 
 `npm install` in the dashboard ends with five advisories, two of them critical.
-The journey does not stop here, but it is the reader's first impression of the
-dashboard of a product whose subject is safety.
+The journey does not stop here. The project's own audit run (see the report)
+found all five in development tooling, none in what the dashboard serves, each
+with a fix available. How a newcomer reads the line is not known (inferred: some
+will take it as a statement about the product).
 
 ### Step 9 — the login page does not say where the password is (observed)
 
@@ -91,6 +93,18 @@ for an instant and then removed (the source says deliberately, to avoid showing
 Reproduce, and save the screenshots: `CHECK_EVIDENCE_DIR=<dir> node findings/offline-overview-says-clear.cjs <instance> <dashboard-url>`.
 
 ### Step 10 — the banner's command does not do what the banner says (observed)
+
+**How steps 10 and 11 were observed.** `patchwork start` needs a model
+command-line tool and starts it. The first run typed the banner's command once
+with such a tool on the path; the output quoted below is that terminal output.
+The command keeps running, and the run was stopped by the audit's own time
+limit, so this output is not in the kept transcript. The tool was then taken
+off the audit path, and the "Connected" screen of step 11 was seen after
+starting the bridge alone, with the arguments `patchwork start` passes to it.
+The independent second run typed the banner's command with a stand-in tool
+present and saw the same port mismatch, the same warning, and "Connected"
+straight afterwards. `findings/start-port-flag-ignored.cjs` repeats the port
+part on both pairings.
 
 The offline banner offers `patchwork start --port 3101`. Run exactly as shown:
 
@@ -117,6 +131,14 @@ it knows, and an unknown flag is ignored without a word. The banner
 (`dashboard/src/components/BridgeOfflineBanner.tsx:130`) and the bridge's own
 warning (`src/connectors/connectorRedirectUri.ts:135`) both print `--port`.
 Published and `main` are the same here.
+
+The product describes this command in two ways (observed, both pairings).
+`patchwork --help` lists `start [--port N] [--workspace <dir>]  Start a single
+bridge (no tmux)`. `patchwork start --help` says "Launch the full Patchwork
+stack. Starts bridge + Claude + dashboard" and lists no `--port`. It then says
+"For advanced flags see: patchwork start-all --help", and that command prints no
+help: it starts a second stack (observed by the second run;
+`findings/j1r-start-all-help-starts-stack.cjs`).
 
 `patchwork start` also needs a model command-line tool on the path. Without
 one it exits at once with a clear message and a link. With one it starts that
@@ -153,18 +175,24 @@ lists every service it knows.
 
 | Reader | Result | Where |
 |---|---|---|
-| **T** — technical, new to the product | **Fails** as written. Recovers if they connect the 503 to a line `init` printed several steps earlier. | Step 7 |
-| **N** — non-technical | **Fails** at step 1. Every step is a terminal command, and the README says so: "It expects a terminal, a Node install, and comfort editing YAML." | Step 1 |
+| **T** — technical, new to the product | **Fails** as written: a needed step is not written down (observed). Two reviewers got past it by working out the missing step for themselves; whether newcomers do is not known (inferred; prediction P1 in the test plan). | Step 7 |
+| **N** — non-technical | **Fails** at step 1 (inferred from the path, not walked by a person). Every step is a terminal command (observed), and the README says so (read): "It expects a terminal, a Node install, and comfort editing YAML." | Step 1 |
 
 ## Baseline, for measuring a later change against
 
-| Measure | Value |
-|---|---|
-| Actions from first command to a connected dashboard | 11 (10 written down somewhere, 1 not) |
-| Command time, steps 1 to 6 | 76 s |
-| Points where the next step had to be worked out | 3 (steps 7, 9, 10) |
-| Errors and warnings shown to the reader | 5 (advisories, start warning, 503, ignored flag, redirect warning) |
-| Things the reader had to know already | global npm installs, `git clone`, environment files, what a "bridge" is, ports |
+Two runs. The first was on a quiet machine. The second, by an independent
+reviewer who had not seen this log, shared the machine with other work.
+
+| Measure | First run | Second run |
+|---|---|---|
+| Actions from first command to a connected dashboard | 11 (10 written down somewhere, 1 not) | 13 as walked; 8 once the missing step is known |
+| Command time | 76 s | about 100 s |
+| Points where the next step had to be worked out | 3 (steps 7, 9, 10) | 3 |
+| Errors and warnings a reader has to interpret | 5 (advisories, start warning, 503, ignored flag, redirect warning) | 3 errors and 9 kinds of warning, counting build noise |
+| Things the reader had to know already | global npm installs, `git clone`, environment files, what a "bridge" is, ports | the same, plus: how to load a `KEY=VALUE` file into a shell, and that a server must be restarted to see it |
+
+A person's minutes are not in this table. Machine time is; reading, typing and
+being stuck can only be measured with people.
 
 ## Conditions of the audit machine, not raised as findings
 

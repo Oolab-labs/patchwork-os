@@ -1,0 +1,12 @@
+apiVersion: patchwork.sh/v1
+name: audit-contract
+description: Audit fixture. Every step succeeds, but the run does not produce the output its completion contract names.
+expect:
+  outputs:
+    - summary
+trigger:
+  type: manual
+steps:
+  - tool: file.read
+    path: ~/projects/demo-app/README.md
+    into: readme
