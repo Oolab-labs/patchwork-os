@@ -17,9 +17,12 @@ for d in /proc/[0-9]*; do
   pid="${d#/proc/}"
   [ "$pid" = "$$" ] && continue
   [ -r "$d/environ" ] || continue
-  if cat "$d/environ" 2>/dev/null | tr '\0' '\n' | grep -qxF "$want"; then
-    cmd="$(cat "$d/cmdline" 2>/dev/null | tr '\0' ' ')"
-    if [ -n "$pattern" ] && ! printf '%s' "$cmd" | grep -qE "$pattern"; then continue; fi
+  # No pipelines into "grep -q" here: under pipefail, grep closing the pipe
+  # early makes the pipeline fail, and a process that matches reads as absent.
+  env_lines="$(cat "$d/environ" 2>/dev/null | tr '\0' '\n')" || true
+  if grep -qxF "$want" <<<"$env_lines"; then
+    cmd="$(cat "$d/cmdline" 2>/dev/null | tr '\0' ' ')" || true
+    if [ -n "$pattern" ] && ! grep -qE "$pattern" <<<"$cmd"; then continue; fi
     pids+=("$pid")
     printf '%s\t%s\n' "$pid" "${cmd:0:160}"
   fi

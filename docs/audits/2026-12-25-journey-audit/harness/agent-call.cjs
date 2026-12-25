@@ -6,6 +6,9 @@
 //   node agent-call.cjs <instance> list [filter]
 //   node agent-call.cjs <instance> call <tool> '<json arguments>' [timeout-seconds]
 //
+// On a real install (a usability session, say):
+//   AGENT_LOCK_DIR=~/.claude/ide node agent-call.cjs - call deleteFile '{"filePath":"notes/old-draft.md","useTrash":false}' 3600
+//
 // AGENT_TRANSPORT=ws (default) connects the way the editor-side agent does, over
 // a WebSocket. AGENT_TRANSPORT=http uses the Streamable HTTP endpoint that other
 // clients use. Prints one JSON object: what came back and how long it waited.
@@ -14,9 +17,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 function lockOf(instance) {
-  const root = process.env.AUDIT_ROOT;
-  if (!root) throw new Error("set AUDIT_ROOT");
-  const dir = path.join(root, "homes", instance, ".claude", "ide");
+  // AGENT_LOCK_DIR points at a real install's lock directory (normally
+  // ~/.claude/ide), for use outside the audit's throwaway homes. The instance
+  // argument is then ignored; pass "-".
+  let dir = process.env.AGENT_LOCK_DIR;
+  if (!dir) {
+    const root = process.env.AUDIT_ROOT;
+    if (!root) throw new Error("set AUDIT_ROOT, or AGENT_LOCK_DIR for a real install");
+    dir = path.join(root, "homes", instance, ".claude", "ide");
+  }
   const locks = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".lock"))
