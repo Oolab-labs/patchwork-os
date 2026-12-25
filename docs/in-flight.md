@@ -52,6 +52,8 @@ verified (which is how this line came to be written).
 
 _Empty is a legitimate state. See "Retire your own entry before merging" above._
 
+- 2026-12-25 `claude/lucid-euler-kr5vme` — journey audit of the install path and the dashboard (four journeys, Simple and Advanced menus); adds `docs/audits/2026-12-25-journey-audit/` only, no product code — cloud session
+
 
 
 
