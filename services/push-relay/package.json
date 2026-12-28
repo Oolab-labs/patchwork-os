@@ -33,6 +33,6 @@
     "esbuild": "^0.28.1",
     "protobufjs": "^7.6.4",
     "postcss": "^8.5.25",
-    "node-forge": "^1.4.3"
+    "node-forge": "^1.5.0"
   }
 }
